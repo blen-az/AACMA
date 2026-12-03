@@ -105,6 +105,10 @@ export const AM_PENDING = {
   sources: "ምንጮች",
   demo_badge: "የሙከራ ማሳያ",
   thinking: "በማሰብ ላይ…",
+  checking_photo: "ፎቶውን በመመርመር ላይ…",
+  photo_timeout: "ፎቶውን መመርመር ከተጠበቀው በላይ ጊዜ ወስዷል።",
+  photo_check_failed: "ፎቶውን አሁን መመርመር አልተቻለም።",
+  retry_photo: "ፎቶውን እንደገና መርምር",
   attach_photo: "ፎቶ አያይዝ",
 } as const;
 
@@ -189,6 +193,10 @@ export const EN = {
   sources: "Sources",
   demo_badge: "Demo",
   thinking: "Thinking…",
+  checking_photo: "Checking your photo…",
+  photo_timeout: "The photo check took too long.",
+  photo_check_failed: "The photo couldn’t be checked right now.",
+  retry_photo: "Retry photo check",
   attach_photo: "Attach photo",
 } as const satisfies Record<StringKey, string>;
 

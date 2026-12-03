@@ -32,6 +32,8 @@ export function generateJson<T>(opts: {
   messages: AiMessage[];
   schema: JsonSchema;
   schemaName: string;
+  signal?: AbortSignal;
+  retryAfterMs?: number;
 }) {
   return provider() === "openai" ? openaiJson<T>(opts) : geminiJson<T>(opts);
 }

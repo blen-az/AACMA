@@ -24,6 +24,10 @@ The strings below are **drafts** the UI needs that Appendices A/B do not cover. 
 | sources | ምንጮች | Sources | Under grounded answers |
 | demo_badge | የሙከራ ማሳያ | Demo | Panel header |
 | thinking | በማሰብ ላይ… | Thinking… | Typing indicator (screen readers) |
+| checking_photo | ፎቶውን በመመርመር ላይ… | Checking your photo… | Status while identifying waste in a photo |
+| photo_timeout | ፎቶውን መመርመር ከተጠበቀው በላይ ጊዜ ወስዷል። | The photo check took too long. | Photo identification timeout |
+| photo_check_failed | ፎቶውን አሁን መመርመር አልተቻለም። | The photo couldn’t be checked right now. | Photo identification error |
+| retry_photo | ፎቶውን እንደገና መርምር | Retry photo check | Retry the same photo |
 | attach_photo | ፎቶ አያይዝ | Attach photo | (reserved) |
 
 ## 2. English strings not in Appendix A (drafted)

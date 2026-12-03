@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { toGeminiSchema } from "@/lib/ai/gemini";
 import { TURN_SCHEMA } from "@/lib/ai/prompt";
 import { ASSESS_SCHEMA, IDENTIFY_SCHEMA } from "@/lib/ai/vision";
@@ -64,5 +64,33 @@ describe("staff assessment state", () => {
     const s = run(flow);
     expect(s.step).toBe("review");
     expect(Object.keys(s.assessments)).toHaveLength(0);
+  });
+});
+
+describe("Gemini photo request budget", () => {
+  it("stops retrying models when the overall deadline aborts", async () => {
+    const { geminiJson } = await import("@/lib/ai/gemini");
+    const controller = new AbortController();
+    const fetchMock = vi.fn(async (_url: string, options: RequestInit) => {
+      controller.abort(new DOMException("Photo deadline", "TimeoutError"));
+      options.signal?.throwIfAborted();
+      return new Response(null, { status: 503 });
+    });
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    vi.stubEnv("GEMINI_FALLBACK_MODELS", "test-fallback");
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await expect(geminiJson({
+        instructions: "Identify waste.",
+        messages: [],
+        schema: IDENTIFY_SCHEMA,
+        signal: controller.signal,
+        retryAfterMs: 6_000,
+      })).rejects.toMatchObject({ name: "TimeoutError" });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
   });
 });

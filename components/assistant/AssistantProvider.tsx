@@ -56,6 +56,9 @@ type Ctx = {
   openAssistant: (mode?: "question" | "complaint") => void;
   focusToken: number;
   gpsBusy: boolean;
+  photoChecking: boolean;
+  canRetryPhoto: boolean;
+  retryPhoto: () => void;
   sendText: (text: string) => void;
   chooseQuestion: () => void;
   startComplaint: () => void;
@@ -113,6 +116,9 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [focusToken, setFocusToken] = useState(0);
   const [gpsBusy, setGpsBusy] = useState(false);
+  const [photoChecking, setPhotoChecking] = useState(false);
+  const [retryPhotoUrl, setRetryPhotoUrl] = useState<string | null>(null);
+  const photoRequest = useRef<AbortController | null>(null);
 
   // The latest state for async handlers (fetch / geolocation callbacks).
   const ref = useRef(state);
@@ -124,7 +130,10 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const photoUrls = useRef<string[]>([]);
   useEffect(() => {
     const urls = photoUrls.current;
-    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+    return () => {
+      photoRequest.current?.abort();
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    };
   }, []);
 
   const callModel = useCallback(
@@ -376,34 +385,63 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "edit_pick", field });
   }, []);
 
-  /** Resident asks what waste is in a photo (pitch §2C). The photo goes to the AI provider for this one request. */
-  const askAboutPhoto = useCallback(async (file: File | undefined) => {
-    if (!file || ref.current.busy) return;
-    if (!checkPhoto(file).ok) return dispatch({ type: "say_key", keys: ["photo_failed"], tone: "error" });
-    const url = URL.createObjectURL(file);
-    photoUrls.current.push(url);
-    const lang = ref.current.lang;
-    dispatch({ type: "user_say", text: file.name, kind: "photo", photoUrl: url });
+  const identifyPhoto = useCallback(async (url: string) => {
+    if (ref.current.busy || photoRequest.current) return;
+    const request = new AbortController();
+    photoRequest.current = request;
+    setRetryPhotoUrl(null);
+    setPhotoChecking(true);
     dispatch({ type: "busy", busy: true });
+    const timeout = AbortSignal.timeout(23_000);
+    const signal = AbortSignal.any([request.signal, timeout]);
     try {
-      const image = await toJpegBase64(url);
+      const image = await toJpegBase64(url, 1024, 0.8).catch(() => null);
+      signal.throwIfAborted();
+      if (!image) {
+        dispatch({ type: "say_key", keys: ["photo_failed"], tone: "error" });
+        return;
+      }
       const res = await fetch("/api/vision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "identify", lang, image }),
-        signal: AbortSignal.timeout(60_000),
+        body: JSON.stringify({ mode: "identify", lang: ref.current.lang, image }),
+        signal,
       });
-      if (!res.ok) throw new Error(String(res.status));
+      signal.throwIfAborted();
+      if (!res.ok) {
+        setRetryPhotoUrl(url);
+        dispatch({ type: "say_key", keys: [res.status === 504 ? "photo_timeout" : "photo_check_failed"], tone: "error" });
+        return;
+      }
       const r = (await res.json()) as IdentifyResult & { sources: Source[] };
+      signal.throwIfAborted();
       if (ref.current.aiDown) dispatch({ type: "ai_down", down: false });
       dispatch({ type: "assistant_identify", text: r.reply, items: r.is_waste_photo ? r.items : [], sources: r.sources });
     } catch {
-      dispatch({ type: "ai_down", down: true });
-      dispatch({ type: "say_key", keys: ["tech_error"], tone: "error" });
+      if (request.signal.aborted) return;
+      setRetryPhotoUrl(url);
+      dispatch({ type: "say_key", keys: [timeout.aborted ? "photo_timeout" : "photo_check_failed"], tone: "error" });
     } finally {
-      dispatch({ type: "busy", busy: false });
+      if (photoRequest.current === request) {
+        photoRequest.current = null;
+        setPhotoChecking(false);
+        dispatch({ type: "busy", busy: false });
+      }
     }
   }, []);
+
+  const askAboutPhoto = useCallback((file: File | undefined) => {
+    if (!file || ref.current.busy || photoRequest.current) return;
+    if (!checkPhoto(file).ok) return dispatch({ type: "say_key", keys: ["photo_failed"], tone: "error" });
+    const url = URL.createObjectURL(file);
+    photoUrls.current.push(url);
+    dispatch({ type: "user_say", text: file.name, kind: "photo", photoUrl: url });
+    void identifyPhoto(url);
+  }, [identifyPhoto]);
+
+  const retryPhoto = useCallback(() => {
+    if (retryPhotoUrl) void identifyPhoto(retryPhotoUrl);
+  }, [identifyPhoto, retryPhotoUrl]);
 
   const confirm = useCallback(async () => {
     const s = ref.current;
@@ -486,6 +524,10 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
   const answerRestart = useCallback((yes: boolean) => {
     if (yes) {
+      photoRequest.current?.abort();
+      photoRequest.current = null;
+      setRetryPhotoUrl(null);
+      setPhotoChecking(false);
       photoUrls.current.forEach((u) => URL.revokeObjectURL(u));
       photoUrls.current = [];
       dispatch({ type: "restart" });
@@ -504,6 +546,9 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       openAssistant,
       focusToken,
       gpsBusy,
+      photoChecking,
+      canRetryPhoto: Boolean(retryPhotoUrl),
+      retryPhoto,
       sendText: (text) => void sendText(text),
       chooseQuestion,
       startComplaint,
@@ -521,7 +566,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       setLang: (lang) => dispatch({ type: "set_lang", lang, reprompt: true }),
     }),
     [
-      state, open, openAssistant, focusToken, gpsBusy, sendText, chooseQuestion, startComplaint,
+      state, open, openAssistant, focusToken, gpsBusy, photoChecking, retryPhotoUrl, retryPhoto, sendText, chooseQuestion, startComplaint,
       attachPhoto, askAboutPhoto, chooseLocation, shareLocation, confirmGps, editDetails, editField, confirm,
       askRestart, answerRestart,
     ],

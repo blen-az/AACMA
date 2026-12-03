@@ -12,7 +12,7 @@ import { tv } from "@/lib/i18n/vision-strings";
 export function AssistantWidget() {
   const a = useAssistant();
   const pathname = usePathname();
-  const { state, open, setOpen } = a;
+  const { state, open, setOpen, photoChecking, canRetryPhoto, retryPhoto } = a;
   const L = state.lang;
   const [draft, setDraft] = useState("");
   const [wide, setWide] = useState(false);
@@ -160,8 +160,15 @@ export function AssistantWidget() {
               {state.messages.map((m) => (
                 <MessageBubble key={m.id} m={m} state={state} />
               ))}
-              {state.busy && <TypingIndicator lang={L} />}
+              {state.busy && (photoChecking ? (
+                <p role="status" className="w-fit rounded-2xl bg-slate-700/80 px-4 py-3 text-sm text-slate-100">{t(L, "checking_photo")}</p>
+              ) : <TypingIndicator lang={L} />)}
               <div className="pt-1">
+                {canRetryPhoto && !state.busy && !state.restartPrompt && (
+                  <button type="button" onClick={retryPhoto} className="mb-2 inline-flex items-center gap-2 rounded-lg border border-brand-blue-text/40 px-3 py-2 text-sm text-brand-blue-text hover:bg-brand-blue/15">
+                    <RotateCcw className="size-4" aria-hidden /> {t(L, "retry_photo")}
+                  </button>
+                )}
                 <ActionArea />
               </div>
             </div>
