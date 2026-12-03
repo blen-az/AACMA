@@ -34,18 +34,18 @@ export async function getPhoto(id: string): Promise<Photo | undefined> {
 
 export function toSummary(c: CaseRecord, now = Date.now()): CaseSummary {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { token, history, assessment, ...rest } = c;
+  const { token, history, assessment, photoUrl, ...rest } = c;
   return { ...rest, overdue: isOverdue(c, now) };
 }
 
 export function toDetail(c: CaseRecord, now = Date.now()): CaseDetail {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { token, ...rest } = c;
+  const { token, photoUrl, ...rest } = c;
   return { ...rest, overdue: isOverdue(c, now) };
 }
 
-async function persist(c: CaseRecord) {
-  if (c.source === "web") await (await repo()).put(c);
+async function updateLiveCase(id: string, change: (c: CaseRecord) => CaseRecord | undefined) {
+  return (await repo()).update(id, (c) => c.source === "web" ? change(c) : undefined);
 }
 
 export type NewCase = Pick<
@@ -95,38 +95,40 @@ export async function createLiveCase(input: NewCase): Promise<CaseRecord> {
 
 /** One-time token check for the citizen's own assessment request. Consumes the token. */
 export async function consumeToken(id: string, token: string | undefined): Promise<CaseRecord | undefined> {
-  const c = await getCase(id);
-  if (!c || !c.token || !token || c.token !== token) return undefined;
-  c.token = undefined;
-  await persist(c);
-  return c;
+  if (!token) return;
+  return updateLiveCase(id, (c) => {
+    if (c.token !== token) return;
+    c.token = undefined;
+    return c;
+  });
 }
 
 function log(c: CaseRecord, actor: string, action: string, note?: string) {
   c.history.push({ at: new Date().toISOString(), actor, action, ...(note ? { note } : {}) });
 }
 
-export async function saveAssessment(id: string, result: AssessResult | null, actor = "AI"): Promise<CaseRecord | undefined> {
-  const c = await getCase(id);
-  if (!c) return;
-  if (!result) {
-    c.assessmentStatus = "error";
-    log(c, actor, "AI assessment failed");
-  } else {
-    c.assessment = result;
-    c.assessmentStatus = "done";
-    if (c.severitySource !== "staff") {
-      c.severity = result.severity;
-      c.severitySource = "ai";
-      c.dueAt = dueFrom(c.createdAt, result.severity);
+export async function saveAssessment(id: string, result: AssessResult | null, actor = "AI", authorize?: (c: CaseRecord) => boolean): Promise<CaseRecord | undefined> {
+  return updateLiveCase(id, (c) => {
+    if (authorize && !authorize(c)) return;
+    if (!result) {
+      c.assessmentStatus = "error";
+      log(c, actor, "AI assessment failed");
+    } else {
+      c.assessment = result;
+      c.assessmentStatus = "done";
+      if (c.severitySource !== "staff") {
+        c.severity = result.severity;
+        c.severitySource = "ai";
+        c.dueAt = dueFrom(c.createdAt, result.severity);
+      }
+      log(c, actor, `Preliminary assessment: ${result.severity}`, result.recommended_action);
     }
-    log(c, actor, `Preliminary assessment: ${result.severity}`, result.recommended_action);
-  }
-  await persist(c);
-  return c;
+    return c;
+  });
 }
 
 export type CasePatch = {
+  assignedStaff?: string | null;
   status?: CaseStatus;
   severity?: Severity;
   assignedTo?: string | null;
@@ -134,35 +136,46 @@ export type CasePatch = {
   note?: string;
 };
 
-export async function updateCase(id: string, patch: CasePatch, actor = "Admin"): Promise<CaseRecord | undefined> {
-  const c = await getCase(id);
-  if (!c) return;
-  const now = new Date().toISOString();
-  if (patch.assignedTo !== undefined && patch.assignedTo !== c.assignedTo) {
-    c.assignedTo = patch.assignedTo;
-    if (patch.assignedTo && c.status === "new" && !patch.status) c.status = "assigned";
-    c.firstActionAt ??= now;
-    log(c, actor, patch.assignedTo ? `Assigned to ${patch.assignedTo}` : "Unassigned");
-  }
-  if (patch.subcity !== undefined && patch.subcity !== c.subcity) {
-    c.subcity = patch.subcity;
-    c.subcityApprox = false;
-    log(c, actor, `Sub-city set to ${patch.subcity ?? "—"}`);
-  }
-  if (patch.severity && patch.severity !== c.severity) {
-    c.severity = patch.severity;
-    c.severitySource = "staff";
-    c.dueAt = dueFrom(c.createdAt, patch.severity);
-    log(c, actor, `Priority set to ${patch.severity}`);
-  }
-  if (patch.status && patch.status !== c.status) {
-    c.status = patch.status;
-    if (patch.status !== "new") c.firstActionAt ??= now;
-    if (patch.status === "resolved" || patch.status === "closed") c.resolvedAt ??= now;
-    else c.resolvedAt = null;
-    log(c, actor, `Status changed to ${patch.status.replace("_", " ")}`);
-  }
-  if (patch.note?.trim()) log(c, actor, "Note", patch.note.trim().slice(0, 1000));
-  await persist(c);
-  return c;
+export async function updateCase(id: string, patch: CasePatch, actor = "Admin", authorize?: (c: CaseRecord) => boolean): Promise<CaseRecord | undefined> {
+  return updateLiveCase(id, (c) => {
+    if (authorize && !authorize(c)) return;
+    const now = new Date().toISOString();
+    if (patch.assignedTo !== undefined && patch.assignedTo !== c.assignedTo) {
+      c.assignedTo = patch.assignedTo;
+      if (patch.assignedTo && c.status === "new" && !patch.status) c.status = "assigned";
+      c.firstActionAt ??= now;
+      log(c, actor, patch.assignedTo ? `Assigned to ${patch.assignedTo}` : "Unassigned");
+    }
+    if (patch.subcity !== undefined && (patch.subcity !== c.subcity || c.subcityApprox)) {
+      if (c.subcity !== patch.subcity && c.assignedStaff) {
+        c.assignedStaff = null;
+        log(c, actor, "Staff assignment cleared");
+      }
+      c.subcity = patch.subcity;
+      c.subcityApprox = false;
+      log(c, actor, `Sub-city set to ${patch.subcity ?? "—"}`);
+    }
+    if (patch.assignedStaff !== undefined && patch.assignedStaff !== (c.assignedStaff ?? null)) {
+      c.assignedStaff = patch.assignedStaff;
+      if (patch.assignedStaff && c.status === "new" && !patch.status) c.status = "assigned";
+      c.firstActionAt ??= now;
+      log(c, actor, patch.assignedStaff ? `Assigned to staff @${patch.assignedStaff}` : "Staff member unassigned");
+    }
+    if (patch.severity && patch.severity !== c.severity) {
+      c.severity = patch.severity;
+      c.severitySource = "staff";
+      c.dueAt = dueFrom(c.createdAt, patch.severity);
+      log(c, actor, `Priority set to ${patch.severity}`);
+    }
+    if (patch.status && patch.status !== c.status) {
+      const previous = c.status;
+      c.status = patch.status;
+      if (patch.status !== "new") c.firstActionAt ??= now;
+      if (patch.status === "resolved" || patch.status === "closed") c.resolvedAt ??= now;
+      else c.resolvedAt = null;
+      log(c, actor, `Status changed from ${previous.replace("_", " ")} to ${patch.status.replace("_", " ")}`);
+    }
+    if (patch.note?.trim()) log(c, actor, "Note", patch.note.trim().slice(0, 1000));
+    return c;
+  });
 }

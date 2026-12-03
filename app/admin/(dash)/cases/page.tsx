@@ -13,7 +13,7 @@ const SEV_RANK = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
 const select = "rounded-lg border border-line bg-base px-3 py-2 text-sm text-slate-200 focus:border-brand-blue-text focus:outline-none";
 
 function CasesTable() {
-  const { cases, error } = useAdminData();
+  const { cases, error, user } = useAdminData();
   const params = useSearchParams();
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -32,7 +32,7 @@ function CasesTable() {
       )
       .filter((c) => !severity || c.severity === severity)
       .filter((c) => !assignment || (assignment === "unassigned" ? !c.assignedTo : Boolean(c.assignedTo)))
-      .filter((c) => !subcity || (c.subcity ?? "Unassigned") === subcity)
+      .filter((c) => !subcity || (subcity === "review" ? !c.subcity || c.subcityApprox : (c.subcity ?? "Unassigned") === subcity))
       .filter((c) => !term || [c.reference, c.description, c.location.text, c.subcity, c.assignedTo].some((v) => v?.toLowerCase().includes(term)))
       .sort((a, b) =>
         sort === "priority"
@@ -71,6 +71,7 @@ function CasesTable() {
         </select>
         <select aria-label="Sub-city" value={subcity} onChange={(e) => setSubcity(e.target.value)} className={select}>
           <option value="">All sub-cities</option>
+          {user?.role === "super_admin" && <option value="review">Needs sub-city review</option>}
           {[...SUBCITY_NAMES, "Unassigned"].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <select aria-label="Team assignment" value={assignment} onChange={(e) => setAssignment(e.target.value)} className={select}>

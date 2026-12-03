@@ -1,5 +1,6 @@
+import { canViewReport } from "@/lib/admin/roles";
 /** AI-written management summary for the director, from aggregate figures only (no personal data). */
-import { isAdmin } from "@/lib/admin/auth";
+import { requestUser } from "@/lib/admin/auth";
 import { aiConfigured, generateJson } from "@/lib/ai/provider";
 import { computeStats } from "@/lib/cases/stats";
 import { allCases } from "@/lib/cases/store";
@@ -18,11 +19,12 @@ const SCHEMA = {
 };
 
 export async function POST(request: Request) {
-  if (!(await isAdmin(request))) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const user = await requestUser(request);
+  if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
   if (!aiConfigured()) return Response.json({ error: "ai_unavailable" }, { status: 503 });
   const body = (await request.json().catch(() => ({}))) as { lang?: string };
   const lang = body.lang === "am" ? "am" : "en";
-  const stats = computeStats(await allCases(), 30);
+  const stats = computeStats((await allCases()).filter((report) => canViewReport(user, report)), 30);
   try {
     const { data } = await generateJson<Summary>({
       instructions: `You write a short management summary for the director of AACMA (Addis Ababa city cleansing agency) from complaint statistics.

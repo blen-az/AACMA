@@ -20,6 +20,7 @@ export interface CaseRepo {
   list(): Promise<CaseRecord[]>;
   get(id: string): Promise<CaseRecord | undefined>;
   put(c: CaseRecord): Promise<void>;
+  update(id: string, change: (c: CaseRecord) => CaseRecord | undefined): Promise<CaseRecord | undefined>;
   getPhoto(id: string): Promise<Photo | undefined>;
   putPhoto(id: string, photo: Photo): Promise<void>;
   /** Next sequential number for DEMO-AACMA-### references. */
@@ -86,7 +87,7 @@ function serviceAccount(): Record<string, string> | null {
   return JSON.parse(text);
 }
 
-async function firebaseRepo(): Promise<CaseRepo | null> {
+export async function configuredDatabase() {
   const url = process.env.FIREBASE_DATABASE_URL;
   const account = url ? serviceAccount() : null;
   if (!url || !account) return null;
@@ -94,7 +95,12 @@ async function firebaseRepo(): Promise<CaseRepo | null> {
   const { cert, getApps, initializeApp } = await import("firebase-admin/app");
   const { getDatabase } = await import("firebase-admin/database");
   const app = getApps().find((a) => a.name === "aacma") ?? initializeApp({ credential: cert(account), databaseURL: url }, "aacma");
-  const db = getDatabase(app);
+  return getDatabase(app);
+}
+
+async function firebaseRepo(): Promise<CaseRepo | null> {
+  const db = await configuredDatabase();
+  if (!db) return null;
 
   return {
     kind: "firebase",
@@ -109,6 +115,16 @@ async function firebaseRepo(): Promise<CaseRepo | null> {
     },
     async put(c) {
       await db.ref(`cases/${c.id}`).set(clean(c));
+    },
+    async update(id, change) {
+      const ref = db.ref(`cases/${id}`);
+      const result = await ref.transaction((raw: CaseRecord | null) => {
+        // A transaction may first run with an empty local cache.
+        if (!raw) return null;
+        const updated = change(normalize({ ...raw, id }));
+        return updated && clean(updated);
+      });
+      if (result.committed && result.snapshot.exists()) return normalize({ ...result.snapshot.val(), id });
     },
     async getPhoto(id) {
       const snap = await db.ref(`photos/${id}`).get();
@@ -181,6 +197,16 @@ function fileRepo(): CaseRepo {
       if (i >= 0) d.cases[i] = c;
       else d.cases.unshift(c);
       save();
+    },
+    async update(id, change) {
+      const d = load();
+      const index = d.cases.findIndex((c) => c.id === id);
+      if (index < 0) return;
+      const updated = change(normalize(structuredClone(d.cases[index])));
+      if (!updated) return;
+      d.cases[index] = updated;
+      save();
+      return updated;
     },
     async getPhoto(id) {
       return load().photos[id];

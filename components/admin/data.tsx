@@ -6,12 +6,14 @@
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import type { AccountProfile } from "@/lib/admin/roles";
 import type { Stats } from "@/lib/cases/stats";
 import type { CaseSummary } from "@/lib/cases/types";
 
 type Toast = { id: string; reference: string; subcity: string | null };
 
 type Ctx = {
+  user: AccountProfile | null;
   cases: CaseSummary[] | null;
   stats: Stats | null;
   error: string | null;
@@ -41,6 +43,7 @@ export async function adminFetch<T>(url: string, init?: RequestInit): Promise<T>
 }
 
 export function AdminDataProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<AccountProfile | null>(null);
   const [cases, setCases] = useState<CaseSummary[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +54,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const [c, s] = await Promise.all([
-        adminFetch<{ cases: CaseSummary[] }>("/api/admin/cases"),
+        adminFetch<{ cases: CaseSummary[]; user: AccountProfile }>("/api/admin/cases"),
         adminFetch<Stats>("/api/admin/stats"),
       ]);
       const live = c.cases.filter((x) => x.source === "web");
@@ -60,6 +63,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         if (fresh.length) setToasts((t) => [...fresh.map((x) => ({ id: x.id, reference: x.reference, subcity: x.subcity })), ...t].slice(0, 3));
       }
       known.current = new Set(live.map((x) => x.id));
+      setUser(c.user);
       setCases(c.cases);
       setStats(s);
       setError(null);
@@ -84,7 +88,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
 
   return (
     <AdminData.Provider
-      value={{ cases, stats, error, refresh, toasts, dismissToast: (id) => setToasts((t) => t.filter((x) => x.id !== id)) }}
+      value={{ user, cases, stats, error, refresh, toasts, dismissToast: (id) => setToasts((t) => t.filter((x) => x.id !== id)) }}
     >
       {children}
       <div className="fixed bottom-5 right-5 z-50 flex w-80 flex-col gap-2" aria-live="polite">

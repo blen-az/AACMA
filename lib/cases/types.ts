@@ -53,6 +53,7 @@ export type CaseRecord = {
   /** Cloudinary URL when photos are stored there (otherwise the photo is in the case store). */
   photoUrl?: string | null;
   assignedTo: string | null;
+  assignedStaff?: string | null;
   dueAt: string | null;
   firstActionAt: string | null;
   resolvedAt: string | null;

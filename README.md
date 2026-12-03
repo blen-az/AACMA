@@ -54,7 +54,11 @@ Vercel (or any Node host):
 
 ## Admin dashboard
 
-- Sign in at `/admin` with `ADMIN_PASSWORD` from `.env.local`.
+- Configure `SUPER_ADMIN_USERNAME`, `SUPER_ADMIN_PASSWORD` (at least 12 characters), and a unique random `ADMIN_SESSION_SECRET` before deploying. `SUPER_ADMIN_NAME` controls the name shown in the audit. The first Super Admin signs in at `/admin` using these credentials. Previous shared-account sessions expire at rollout.
+- In **Staff accounts**, the Super Admin appoints one active admin per sub-city. Sub-city admins manage staff accounts for their own sub-city. Give each account holder their generated temporary password so they can set their own password at first sign-in.
+- Reports with an unset or GPS-suggested sub-city stay with the Super Admin until confirmed. Sub-city admins can assign confirmed reports to their staff. Staff can start work and mark their assigned reports resolved. Admins can close resolved reports.
+- **Activity audit** shows actions within the signed-in account's report access. Existing history retains its original actor labels, and new staff changes show the account name and username.
+- Staff accounts use the configured Firebase database, or `.data/accounts.json` for local demos. Production needs persistent Firebase storage for staff accounts.
 - Shows reports confirmed on the website (reference `DEMO-AACMA-001`, `-002`, …). New website reports appear within ~8 seconds with a notification.
 - Website reports are stored in **Firebase Realtime Database** when configured, otherwise in `.data/cases.json` (git-ignored).
 

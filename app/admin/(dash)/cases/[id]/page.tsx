@@ -6,10 +6,13 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, ArrowLeft, Brain, ImageOff, Loader2, MapPin, Phone, RefreshCw, User } from "lucide-react";
 import { adminFetch, useAdminData } from "@/components/admin/data";
 import { OverdueBadge, Panel, SeverityBadge, StatusBadge, dueIn, fmtDate, timeAgo } from "@/components/admin/ui";
+import { canSetStatus } from "@/lib/admin/roles";
 import { formatPhone } from "@/lib/complaint/validators";
 import { SUBCITY_NAMES, TEAMS } from "@/lib/cases/geo";
 import { SLA_HOURS } from "@/lib/cases/sla";
 import { SEVERITIES, SEVERITY_LABEL, STATUSES, STATUS_LABEL, type CaseDetail } from "@/lib/cases/types";
+
+type ManagedCase = CaseDetail & { staff: { username: string; name: string }[] };
 
 const select = "w-full rounded-lg border border-line bg-base px-3 py-2 text-sm text-slate-200 focus:border-brand-blue-text focus:outline-none disabled:opacity-50";
 const CATEGORY: Record<string, string> = {
@@ -32,8 +35,8 @@ function Map({ lat, lng }: { lat: number; lng: number }) {
 
 export default function CaseDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { refresh } = useAdminData();
-  const [c, setC] = useState<CaseDetail | null>(null);
+  const { refresh, user } = useAdminData();
+  const [c, setC] = useState<ManagedCase | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState("");
@@ -44,10 +47,14 @@ export default function CaseDetailPage() {
 
   const load = useCallback(async () => {
     try {
-      setC(await adminFetch<CaseDetail>(`/api/admin/cases/${id}`));
+      setC(await adminFetch<ManagedCase>(`/api/admin/cases/${id}`));
       setLoadError(false);
+      setNotFound(false);
     } catch (e) {
-      if (String(e).includes("404")) setNotFound(true);
+      if (String(e).includes("404")) {
+        setC(null);
+        setNotFound(true);
+      }
       else setLoadError(true);
     }
   }, [id]);
@@ -63,7 +70,7 @@ export default function CaseDetailPage() {
     setSaving(true);
     setSaveMessage(null);
     try {
-      setC(await adminFetch<CaseDetail>(`/api/admin/cases/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+      setC(await adminFetch<ManagedCase>(`/api/admin/cases/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
       void refresh();
       setSaveMessage({ text: "Changes saved.", error: false });
       return true;
@@ -81,6 +88,7 @@ export default function CaseDetailPage() {
   }
   if (!c) return <p className="flex items-center gap-2 text-slate-400"><Loader2 className="size-4 animate-spin" aria-hidden /> Loading case…</p>;
 
+  const canManage = user && user.role !== "staff";
   const a = c.assessment;
   const open = c.status !== "resolved" && c.status !== "closed";
 
@@ -154,7 +162,7 @@ export default function CaseDetailPage() {
             title="AI photo review"
             subtitle="Suggests a priority from the photo and description. Staff decide."
             action={
-              c.hasPhoto ? (
+              c.hasPhoto && canManage ? (
                 <button
                   type="button"
                   disabled={rerun || c.assessmentStatus === "pending"}
@@ -162,7 +170,8 @@ export default function CaseDetailPage() {
                     setRerun(true);
                     setAssessmentError(false);
                     try {
-                      setC(await adminFetch<CaseDetail>(`/api/admin/cases/${c.id}/assess`, { method: "POST" }));
+                      await adminFetch<CaseDetail>(`/api/admin/cases/${c.id}/assess`, { method: "POST" });
+                      await load();
                       void refresh();
                     } catch {
                       setAssessmentError(true);
@@ -229,29 +238,46 @@ export default function CaseDetailPage() {
             <div className="space-y-4 text-sm">
               <label className="block">
                 <span className="text-xs text-slate-400">Cleanup status</span>
-                <select className={`${select} mt-1`} value={c.status} disabled={saving} onChange={(e) => void patch({ status: e.target.value })}>
-                  {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+                <select className={`${select} mt-1`} value={c.status} disabled={saving || !user} onChange={(e) => void patch({ status: e.target.value })}>
+                  {STATUSES.filter((s) => s === c.status || (user && canSetStatus(user, c.status, s))).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                 </select>
                 <span className="mt-1 block text-xs text-slate-400">Use In progress when work starts and Resolved when the cleanup is complete.</span>
               </label>
               <label className="block">
                 <span className="text-xs text-slate-400">Responsible team</span>
-                <select className={`${select} mt-1`} value={c.assignedTo ?? ""} disabled={saving} onChange={(e) => void patch({ assignedTo: e.target.value || null })}>
+                <select className={`${select} mt-1`} value={c.assignedTo ?? ""} disabled={saving || !canManage} onChange={(e) => void patch({ assignedTo: e.target.value || null })}>
                   <option value="">Not assigned</option>
-                  {TEAMS.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {TEAMS.filter((t) => user?.role === "super_admin" || t === c.assignedTo || t === `${user?.subcity} cleansing team`).map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
                 <span className="mt-1 block text-[11px] text-slate-500">Choose the team responsible for following up on this report.</span>
               </label>
               <label className="block">
                 <span className="text-xs text-slate-400">Sub-city {c.subcityApprox && <span className="text-slate-500">(suggested from GPS — please confirm)</span>}</span>
-                <select className={`${select} mt-1`} value={c.subcity ?? ""} disabled={saving} onChange={(e) => void patch({ subcity: e.target.value || null })}>
+                <select className={`${select} mt-1`} value={c.subcity ?? ""} disabled={saving || user?.role !== "super_admin"} onChange={(e) => void patch({ subcity: e.target.value || null })}>
                   <option value="">Not set</option>
                   {SUBCITY_NAMES.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </label>
+              {user?.role === "super_admin" && c.subcityApprox && (
+                <button type="button" disabled={saving} onClick={() => void patch({ subcity: c.subcity })}
+                  className="text-sm text-brand-blue-text underline">Confirm suggested sub-city</button>
+              )}
+              {canManage && c.subcity && !c.subcityApprox && (
+                <label className="block">
+                  <span className="text-xs text-slate-400">Assigned staff member</span>
+                  <select className={`${select} mt-1`} value={c.assignedStaff ?? ""} disabled={saving}
+                    onChange={(e) => void patch({ assignedStaff: e.target.value || null })}>
+                    <option value="">Unassigned</option>
+                    {c.assignedStaff && !c.staff.some((person) => person.username === c.assignedStaff) && (
+                      <option value={c.assignedStaff}>{c.assignedStaff} (inactive)</option>
+                    )}
+                    {c.staff.map((person) => <option key={person.username} value={person.username}>{person.name}</option>)}
+                  </select>
+                </label>
+              )}
               <label className="block">
                 <span className="text-xs text-slate-400">Priority {c.severitySource === "ai" && <span className="text-slate-500">(AI suggestion — change to override)</span>}</span>
-                <select className={`${select} mt-1`} value={c.severity ?? ""} disabled={saving} onChange={(e) => e.target.value && void patch({ severity: e.target.value })}>
+                <select className={`${select} mt-1`} value={c.severity ?? ""} disabled={saving || !canManage} onChange={(e) => e.target.value && void patch({ severity: e.target.value })}>
                   {!c.severity && <option value="">Pending</option>}
                   {SEVERITIES.map((s) => <option key={s} value={s}>{SEVERITY_LABEL[s]} — target {SLA_HOURS[s]} h</option>)}
                 </select>
