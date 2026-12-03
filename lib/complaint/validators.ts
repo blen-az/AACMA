@@ -63,7 +63,7 @@ export function checkPhoto(file: { type: string; size: number }): PhotoCheck {
   return { ok: true };
 }
 
-/** Rough check used only when the AI is unavailable: is this a question? */
+/** Detect question-like input before treating it as a field value. */
 export function looksLikeQuestion(input: string): boolean {
   const v = input.trim().toLowerCase();
   return (

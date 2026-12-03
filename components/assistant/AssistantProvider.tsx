@@ -34,6 +34,7 @@ import {
   isValidName,
   looksLikeComplaint,
   looksLikePhoneAttempt,
+  looksLikeQuestion,
   normalizePhone,
 } from "@/lib/complaint/validators";
 import type { AssessResult, IdentifyResult } from "@/lib/ai/vision";
@@ -206,6 +207,22 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       const redact = step === "name" ? "name" : step === "phone" ? "phone" : undefined;
       dispatch({ type: "user_say", text, redact });
 
+      const collectingLocation = LOCATION_STEPS.includes(step);
+      if (collectingLocation) {
+        const command = text.replace(/[.!።]+$/, "").trim();
+        if (
+          /^(?:please\s+)?(?:restart|start over|start again|cancel)(?:\s+(?:the|this)\s+report)?$/i.test(command) ||
+          command === t("am", "restart")
+        ) {
+          dispatch({ type: "restart_prompt", open: true });
+          return dispatch({ type: "say_key", keys: ["restart_question"] });
+        }
+        if (!looksLikeQuestion(text)) {
+          if (storeTypedField(step, text)) return;
+          return dispatch({ type: "say_key", keys: ["manual_location", "manual_location_example"] });
+        }
+      }
+
       // Deterministic fast paths: no model call, no personal data leaves the browser.
       if (step === "phone") {
         const phone = normalizePhone(text);
@@ -228,7 +245,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       if (!result) {
         // AI unavailable (AI-08): the report flow keeps working on local rules.
         dispatch({ type: "ai_down", down: true });
-        if (storeTypedField(step, text)) return;
+        if (!collectingLocation && storeTypedField(step, text)) return;
         if (step === "idle" && looksLikeComplaint(text)) return dispatch({ type: "start_complaint" });
         if (step === "photo") {
           return dispatch({ type: "assistant_say", text: missingInfo(lang, [t(lang, "field_photo")]) });
@@ -249,7 +266,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
             return;
           }
           // The app decides which field this is (current step), and stores the citizen's own words.
-          if (storeTypedField(step, text)) return;
+          if (!collectingLocation && storeTypedField(step, text)) return;
           dispatch({ type: "resume" });
           return;
         }

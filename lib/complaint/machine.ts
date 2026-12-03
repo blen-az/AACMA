@@ -273,12 +273,14 @@ export function reducer(s: State, a: Action): State {
       return say({ ...s, step: "location_manual" }, ["manual_location", "manual_location_example"]);
     }
     case "gps_success":
+      if (s.step !== "location_gps") return s;
       return say(
         { ...s, step: "location_confirm", data: { ...s.data, pendingGps: a.fix } },
         ["gps_found"],
         { kind: "gps", gps: a.fix },
       );
     case "gps_failed":
+      if (s.step !== "location_gps") return s;
       return say({ ...s, step: "location_manual" }, ["gps_failed", "manual_location", "manual_location_example"]);
     case "gps_confirm": {
       const fix = s.data.pendingGps;
@@ -295,7 +297,8 @@ export function reducer(s: State, a: Action): State {
     case "field_set": {
       const v = a.value.trim();
       if (a.field === "location_text") {
-        return advance({ ...s, data: { ...s.data, location: { mode: "manual", text: v } } }, "location");
+        const data = { ...s.data, pendingGps: null, location: { mode: "manual" as const, text: v } };
+        return advance({ ...s, data }, "location");
       }
       return advance({ ...s, data: { ...s.data, [a.field]: v } }, a.field);
     }
