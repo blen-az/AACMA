@@ -47,8 +47,8 @@ export default function AdminLogin() {
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-admin-canvas px-4 py-8 text-admin-ink [color-scheme:light]">
-      <form onSubmit={submit} className="w-full max-w-md rounded-2xl border border-admin-line bg-white p-6 shadow-sm sm:p-8">
+    <main className="grid min-h-dvh place-items-center bg-admin-navy px-4 py-8 text-admin-ink [color-scheme:light]">
+      <form onSubmit={submit} className="w-full max-w-md rounded-2xl border border-admin-line bg-white p-6 shadow-xl shadow-black/25 sm:p-8">
         <div className="flex items-center gap-3 border-b border-admin-line pb-5">
           <span className="grid size-12 shrink-0 place-items-center rounded-lg border border-admin-line bg-white p-1.5">
             {/* eslint-disable-next-line @next/next/no-img-element -- static SVG logo */}
