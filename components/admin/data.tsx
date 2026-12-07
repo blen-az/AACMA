@@ -100,17 +100,17 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
               setToasts((x) => x.filter((y) => y.id !== t.id));
               router.push(`/admin/cases/${t.id}`);
             }}
-            className="animate-fade-up rounded-xl border border-brand-blue-text/40 bg-surface p-4 text-left shadow-2xl shadow-black/50 transition-colors hover:border-brand-blue-text"
+            className="animate-fade-up rounded-xl border border-admin-accent/40 bg-white p-4 text-left shadow-2xl shadow-black/50 transition-colors hover:border-admin-accent"
           >
-            <div className="flex items-center gap-2 text-xs text-brand-blue-text">
+            <div className="flex items-center gap-2 text-xs text-admin-accent">
               <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand-blue-text opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-brand-blue-text" />
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-admin-accent opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-admin-accent" />
               </span>
               New report from the website
             </div>
-            <div className="mt-1 font-mono text-white">{t.reference}</div>
-            <div className="text-sm text-slate-400">{t.subcity ?? "Sub-city not set"} · open case →</div>
+            <div className="mt-1 font-mono text-admin-ink">{t.reference}</div>
+            <div className="text-sm text-admin-muted">{t.subcity ?? "Sub-city not set"} · open case →</div>
           </button>
         ))}
       </div>

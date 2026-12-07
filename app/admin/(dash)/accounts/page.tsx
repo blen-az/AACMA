@@ -7,8 +7,8 @@ import { ROLE_LABEL, type AccountProfile } from "@/lib/admin/roles";
 import { SUBCITY_NAMES } from "@/lib/cases/geo";
 
 type ListedAccount = AccountProfile & { disabled: boolean };
-const input = "mt-1 w-full rounded-lg border border-line bg-base px-3 py-2 text-white";
-const button = "rounded-lg border border-line bg-base px-3 py-2 text-sm text-white disabled:opacity-50";
+const input = "mt-1 w-full rounded-lg border border-admin-line bg-admin-canvas px-3 py-2 text-admin-ink";
+const button = "rounded-lg border border-admin-line bg-admin-canvas px-3 py-2 text-sm text-admin-ink disabled:opacity-50";
 
 async function fetchAccounts(signal?: AbortSignal): Promise<ListedAccount[]> {
   const response = await fetch("/api/admin/accounts", { cache: "no-store", signal });
@@ -66,17 +66,17 @@ export default function AccountsPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-semibold text-white">Staff accounts</h1>
-      {error && <p role="alert" className="text-amber-200">{error}</p>}
+      <h1 className="text-2xl font-semibold text-admin-ink">Staff accounts</h1>
+      {error && <p role="alert" className="text-amber-800">{error}</p>}
       {issued && (
         <Panel title="Temporary sign-in details">
-          <p className="text-sm text-slate-300">Give these details directly to the account holder. They will choose a new password when they sign in.</p>
-          <p className="mt-2 font-mono text-white">{issued.username} / {issued.password}</p>
+          <p className="text-sm text-admin-secondary">Give these details directly to the account holder. They will choose a new password when they sign in.</p>
+          <p className="mt-2 font-mono text-admin-ink">{issued.username} / {issued.password}</p>
           <button type="button" className={`${button} mt-3`} onClick={() => setIssued(null)}>Hide details</button>
         </Panel>
       )}
       <Panel title="Create an account">
-        <form onSubmit={create} className="grid gap-4 text-sm text-slate-300 sm:grid-cols-2">
+        <form onSubmit={create} className="grid gap-4 text-sm text-admin-secondary sm:grid-cols-2">
           <label>Full name<input name="name" className={input} required maxLength={100} /></label>
           <label>Username<input name="username" className={input} required minLength={3} maxLength={40} pattern="[A-Za-z][A-Za-z0-9_\-]*" /></label>
           {user.role === "super_admin" ? (
@@ -89,13 +89,13 @@ export default function AccountsPage() {
         </form>
       </Panel>
       <Panel title="Account list">
-        {accounts.length === 0 && <p className="text-sm text-slate-400">No staff accounts to show.</p>}
-        <ul className="divide-y divide-line">
+        {accounts.length === 0 && <p className="text-sm text-admin-muted">No staff accounts to show.</p>}
+        <ul className="divide-y divide-admin-line">
           {accounts.map((account) => (
             <li key={account.username} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div>
-                <p className="text-white">{account.name} <span className="text-sm text-slate-400">@{account.username}</span></p>
-                <p className="text-sm text-slate-400">{ROLE_LABEL[account.role]} · {account.subcity}{account.disabled ? " · Disabled" : ""}</p>
+                <p className="text-admin-ink">{account.name} <span className="text-sm text-admin-muted">@{account.username}</span></p>
+                <p className="text-sm text-admin-muted">{ROLE_LABEL[account.role]} · {account.subcity}{account.disabled ? " · Disabled" : ""}</p>
               </div>
               {!account.disabled && (
                 <div className="flex gap-2">

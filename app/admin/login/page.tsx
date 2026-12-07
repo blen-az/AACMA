@@ -47,52 +47,52 @@ export default function AdminLogin() {
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-base px-4">
-      <form onSubmit={submit} className="w-full max-w-sm animate-fade-up rounded-2xl border border-line bg-surface p-8 shadow-2xl shadow-black/40">
-        <div className="flex items-center gap-3">
-          <span className="grid size-12 place-items-center rounded-lg bg-white p-1">
+    <main className="grid min-h-dvh place-items-center bg-admin-canvas px-4 py-8 text-admin-ink [color-scheme:light]">
+      <form onSubmit={submit} className="w-full max-w-md rounded-2xl border border-admin-line bg-white p-6 shadow-sm sm:p-8">
+        <div className="flex items-center gap-3 border-b border-admin-line pb-5">
+          <span className="grid size-12 shrink-0 place-items-center rounded-lg border border-admin-line bg-white p-1.5">
             {/* eslint-disable-next-line @next/next/no-img-element -- static SVG logo */}
             <img src="/brand/aacma-logo-tight.svg" alt="AACMA logo" className="size-full" />
           </span>
           <div>
-            <h1 className="text-lg text-white">Operations dashboard</h1>
-            <p className="text-sm text-slate-400">AACMA staff sign-in</p>
+            <h1 className="text-xl font-semibold tracking-tight text-admin-ink">Operations dashboard</h1>
+            <p className="text-sm text-admin-muted">AACMA staff sign-in</p>
           </div>
         </div>
         {temporary ? (
-          <p className="mt-6 text-sm text-slate-300">Set a new password before opening the dashboard.</p>
+          <p className="mt-6 text-sm text-admin-secondary">Set a new password before opening the dashboard.</p>
         ) : (
-          <label className="mt-6 block text-sm text-slate-300">
+          <label className="mt-6 block text-sm text-admin-secondary">
             Username
             <input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)}
-              className="mt-2 w-full rounded-lg border border-line bg-base px-3 py-2.5 text-white" required />
+              className="mt-2 w-full rounded-lg border border-admin-line bg-white px-3 py-2.5 text-admin-ink" required />
           </label>
         )}
-        <label htmlFor="password" className="mt-4 block text-sm text-slate-300">{temporary ? "Temporary password" : "Password"}</label>
+        <label htmlFor="password" className="mt-4 block text-sm text-admin-secondary">{temporary ? "Temporary password" : "Password"}</label>
         <div className="relative mt-2">
-          <Lock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" aria-hidden />
+          <Lock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-admin-muted" aria-hidden />
           <input
             id="password"
             type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-line bg-base py-2.5 pl-9 pr-3 text-white focus:border-brand-blue-text focus:outline-none"
+            className="w-full rounded-lg border border-admin-line bg-white py-2.5 pl-9 pr-3 text-admin-ink focus:border-admin-accent"
             required
           />
         </div>
         {temporary && (
-          <label className="mt-4 block text-sm text-slate-300">
+          <label className="mt-4 block text-sm text-admin-secondary">
             New password
             <input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
-              minLength={12} maxLength={128} className="mt-2 w-full rounded-lg border border-line bg-base px-3 py-2.5 text-white" required />
+              minLength={12} maxLength={128} className="mt-2 w-full rounded-lg border border-admin-line bg-white px-3 py-2.5 text-admin-ink" required />
           </label>
         )}
-        {error && <p className="mt-3 text-sm text-red-300" role="alert">{error}</p>}
+        {error && <p className="mt-3 text-sm rounded-md bg-red-50 px-3 py-2 text-red-800" role="alert">{error}</p>}
         <button
           type="submit"
           disabled={busy || !password || (temporary ? newPassword.length < 12 : !username)}
-          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-blue py-2.5 text-white transition-colors hover:bg-brand-blue-hover disabled:opacity-50"
+          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-admin-accent py-2.5 font-semibold text-white transition-colors hover:bg-brand-blue-hover disabled:opacity-50"
         >
           {busy && <Loader2 className="size-4 animate-spin" aria-hidden />} {temporary ? "Set password" : "Sign in"}
         </button>

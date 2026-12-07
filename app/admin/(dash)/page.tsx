@@ -39,7 +39,7 @@ function AiSummary({ hasReports }: { hasReports: boolean }) {
               type="button"
               disabled={busy || !hasReports}
               onClick={() => void generate(l)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-brand-blue-text/50 px-3 py-1.5 text-xs text-brand-blue-text transition-colors hover:bg-brand-blue-text/10 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-admin-accent/50 px-3 py-1.5 text-xs text-admin-accent transition-colors hover:bg-admin-accent/10 disabled:opacity-50"
             >
               <Sparkles className="size-3.5" aria-hidden /> {l === "en" ? "English" : "በአማርኛ"}
             </button>
@@ -48,28 +48,28 @@ function AiSummary({ hasReports }: { hasReports: boolean }) {
       }
     >
       {busy && (
-        <p className="flex items-center gap-2 text-sm text-slate-300"><Loader2 className="size-4 animate-spin" aria-hidden /> Analysing the figures…</p>
+        <p className="flex items-center gap-2 text-sm text-admin-secondary"><Loader2 className="size-4 animate-spin" aria-hidden /> Analysing the figures…</p>
       )}
-      {!busy && error && <p className="text-sm text-red-300">The AI summary is not available right now. Try again in a moment.</p>}
-      {!busy && !summary && !error && <p className="text-sm text-slate-400">{hasReports ? "Use the briefing to review trends and plan the coming week." : "A briefing will be available when reports are received."}</p>}
+      {!busy && error && <p className="text-sm text-red-700">The AI summary is not available right now. Try again in a moment.</p>}
+      {!hasReports && !summary && <p className="text-sm text-admin-muted">A briefing will be available when reports are received.</p>}
       {!busy && summary && (
         <div lang={summary.lang} className="space-y-4">
-          <p className="text-lg leading-snug text-white">{summary.headline}</p>
+          <p className="text-lg leading-snug text-admin-ink">{summary.headline}</p>
           <div className="grid gap-5 md:grid-cols-2">
             <div>
-              <h3 className="text-xs uppercase tracking-wide text-slate-400">Insights</h3>
-              <ul className="mt-2 space-y-2 text-sm text-slate-200">
-                {summary.insights.map((x, i) => <li key={i} className="flex gap-2"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-blue-text" />{x}</li>)}
+              <h3 className="text-xs uppercase tracking-wide text-admin-muted">Insights</h3>
+              <ul className="mt-2 space-y-2 text-sm text-admin-secondary">
+                {summary.insights.map((x, i) => <li key={i} className="flex gap-2"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-admin-accent" />{x}</li>)}
               </ul>
             </div>
             <div>
-              <h3 className="text-xs uppercase tracking-wide text-slate-400">Recommended actions</h3>
-              <ul className="mt-2 space-y-2 text-sm text-slate-200">
-                {summary.actions.map((x, i) => <li key={i} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-brand-green-text" aria-hidden />{x}</li>)}
+              <h3 className="text-xs uppercase tracking-wide text-admin-muted">Recommended actions</h3>
+              <ul className="mt-2 space-y-2 text-sm text-admin-secondary">
+                {summary.actions.map((x, i) => <li key={i} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden />{x}</li>)}
               </ul>
             </div>
           </div>
-          <p className="text-[11px] text-slate-500">Generated {new Date(summary.generatedAt).toLocaleString("en-GB")}</p>
+          <p className="text-[11px] text-admin-muted">Generated {new Date(summary.generatedAt).toLocaleString("en-GB")}</p>
         </div>
       )}
     </Panel>
@@ -82,7 +82,7 @@ export default function Overview() {
 
   if (!stats || !cases) {
     if (error) return null;
-    return <p className="flex items-center gap-2 text-slate-400"><Loader2 className="size-4 animate-spin" aria-hidden /> Loading dashboard…</p>;
+    return <p className="flex items-center gap-2 text-admin-muted"><Loader2 className="size-4 animate-spin" aria-hidden /> Loading dashboard…</p>;
   }
   const t = stats.totals;
   const open = cases.filter(isOpen);
@@ -104,21 +104,21 @@ export default function Overview() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-admin-line pb-5">
         <div>
-          <h1 className="text-2xl text-white">Cleansing reports</h1>
-          <p className="mt-1 text-sm text-slate-400">Review reports, assign teams, and track cleanups across Addis Ababa.</p>
+          <h1 className="text-2xl text-admin-ink">Cleansing reports</h1>
+          <p className="mt-1 text-sm text-admin-muted">Review reports, assign teams, and track cleanups.</p>
         </div>
-        <Link href="/admin/cases?status=" className="inline-flex items-center gap-2 rounded-lg bg-brand-blue px-4 py-2 text-sm font-medium text-white hover:bg-brand-blue-hover">
+        <Link href="/admin/cases?status=" className="inline-flex items-center gap-2 rounded-lg bg-admin-accent px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-blue-hover">
           Browse all reports <ArrowRight className="size-4" aria-hidden />
         </Link>
       </div>
 
       <section aria-labelledby="work-queue" className="space-y-3">
-        <h2 id="work-queue" className="text-sm font-medium text-slate-200">Open reports across all dates</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <h2 id="work-queue" className="text-sm font-medium text-admin-secondary">Open reports across all dates</h2>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {queues.map(({ label, count, hint, href, icon }) => (
-            <Link key={href} href={href} className="rounded-xl transition hover:ring-1 hover:ring-brand-blue-text focus-visible:outline-2 focus-visible:outline-brand-blue-text">
+            <Link key={href} href={href} className="rounded-xl transition hover:ring-1 hover:ring-admin-accent/50 focus-visible:outline-2 focus-visible:outline-admin-accent">
               <KpiTile label={label} value={count} hint={hint} icon={icon} tone={label === "Overdue" && count > 0 ? "critical" : "default"} />
             </Link>
           ))}
@@ -127,28 +127,32 @@ export default function Overview() {
 
       <Panel
         title="Needs attention"
-        subtitle="Start with overdue and urgent reports, then review new or unassigned reports."
-        action={<Link href="/admin/escalations" className="inline-flex items-center gap-1 text-xs text-brand-blue-text hover:underline">View deadlines <ArrowRight className="size-3" aria-hidden /></Link>}
+        action={<Link href="/admin/escalations" className="inline-flex items-center gap-1.5 text-sm font-medium text-admin-accent hover:underline">View deadlines <ArrowRight className="size-3" aria-hidden /></Link>}
       >
         {attention.length === 0 ? (
-          <p className="text-sm text-slate-400">{cases.length ? "No open reports need immediate attention." : "Reports submitted through the website will appear here."}</p>
+          <div className="grid justify-items-center gap-3 py-7 text-center">
+            <span className="grid size-10 place-items-center rounded-full bg-admin-canvas text-admin-accent">
+              {cases.length ? <CheckCircle2 className="size-5" aria-hidden /> : <Inbox className="size-5" aria-hidden />}
+            </span>
+            <p className="text-sm text-admin-secondary">{cases.length ? "No open reports need immediate attention." : "Reports submitted through the website will appear here."}</p>
+          </div>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-admin-line">
             {attention.map((c) => (
               <li key={c.id}>
-                <Link href={`/admin/cases/${c.id}`} className="flex items-start gap-3 py-3 transition-colors hover:bg-white/[0.02]">
+                <Link href={`/admin/cases/${c.id}`} className="grid gap-2 rounded-md px-2 py-3 transition-colors hover:bg-admin-canvas sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-sm text-white">{c.reference}</span>
+                      <span className="font-mono text-sm text-admin-ink">{c.reference}</span>
                       {c.overdue && <OverdueBadge />}
                     </div>
-                    <p className="mt-1 truncate text-sm text-slate-300">{c.description}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">{c.subcity ?? "Sub-city not set"} · {c.assignedTo ?? "Unassigned"} · {timeAgo(c.createdAt)}</p>
+                    <p className="mt-1 truncate text-sm text-admin-secondary">{c.description}</p>
+                    <p className="mt-0.5 text-xs text-admin-muted">{c.subcity ?? "Sub-city not set"} · {c.assignedTo ?? "Unassigned"} · {timeAgo(c.createdAt)}</p>
                   </div>
-                  <div className="flex flex-col items-end gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
                     <SeverityBadge severity={c.severity} source={c.severitySource} />
                     <StatusBadge status={c.status} />
-                    {c.dueAt && <span className="text-xs text-slate-400">{dueIn(c.dueAt)}</span>}
+                    {c.dueAt && <span className="text-xs text-admin-muted">{dueIn(c.dueAt)}</span>}
                   </div>
                 </Link>
               </li>
@@ -158,7 +162,7 @@ export default function Overview() {
       </Panel>
 
       <section aria-labelledby="report-performance" className="space-y-3">
-        <h2 id="report-performance" className="text-sm font-medium text-slate-200">Reports received in the last {stats.windowDays} days</h2>
+        <h2 id="report-performance" className="text-sm font-medium text-admin-secondary">Reports received in the last {stats.windowDays} days</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <KpiTile label="Received" value={t.received} icon={Inbox} />
           <KpiTile label="Resolved or closed" value={t.resolved} icon={CheckCircle2} hint={t.avgResolutionHours === null ? undefined : `Average time to resolve: ${hoursLabel(t.avgResolutionHours)}`} />
@@ -168,7 +172,7 @@ export default function Overview() {
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Panel title="Reports per day">
-          {t.received ? <DailyBars data={stats.perDay} /> : <p className="text-sm text-slate-400">No reports were received in this period.</p>}
+          {t.received ? <DailyBars data={stats.perDay} /> : <p className="text-sm text-admin-muted">No reports were received in this period.</p>}
         </Panel>
         <Panel title="Reports by priority" subtitle="Reports without a priority are excluded.">
           <SeverityBars data={stats.bySeverity} />
