@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, ExternalLink, FolderKanban, History, LayoutDashboard, LogOut, Menu, Users, X } from "lucide-react";
+import { AlertTriangle, ExternalLink, FolderKanban, History, LayoutDashboard, LogOut, Menu, MessageSquare, Users, X } from "lucide-react";
 import { ROLE_LABEL } from "@/lib/admin/roles";
 import { AdminDataProvider, useAdminData } from "./data";
 
@@ -12,6 +12,7 @@ const NAV = [
   { href: "/admin/cases", label: "Reports", icon: FolderKanban },
   { href: "/admin/escalations", label: "Deadlines", icon: AlertTriangle },
   { href: "/admin/activity", label: "Activity audit", icon: History },
+  { href: "/admin/messages", label: "Messages", icon: MessageSquare },
   { href: "/admin/accounts", label: "Staff accounts", icon: Users },
 ];
 
