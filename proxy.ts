@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ADMIN_COOKIE, verifySession } from "@/lib/admin/auth";
+import { ADMIN_COOKIE, verifySession } from "@/lib/admin/session";
 
 /**
  * 1. Private staging (D13): when STAGING_USER and STAGING_PASSWORD are set, every

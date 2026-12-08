@@ -25,13 +25,14 @@ export const openaiConfig = {
   },
 };
 
-async function post<T>(path: string, body: unknown, timeoutMs: number, deadline?: AbortSignal): Promise<T> {
+async function post<T>(path: string, body: unknown, timeoutMs: number, signal?: AbortSignal): Promise<T> {
   if (!openaiConfig.apiKey) throw new AiError("OPENAI_API_KEY is not set", 503);
+  const timeout = AbortSignal.timeout(timeoutMs);
   const res = await fetch(`${API}${path}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${openaiConfig.apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(deadline ? [deadline] : [])]),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");

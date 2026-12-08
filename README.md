@@ -54,9 +54,13 @@ Vercel (or any Node host):
 
 ## Admin dashboard
 
-- Sign in at `/admin` with `ADMIN_PASSWORD` from `.env.local`.
-- Shows ~80 **fictional sample cases** (marked SAMPLE) plus every report confirmed on the website (marked WEBSITE, reference `DEMO-AACMA-001`, `-002`, …). New website reports appear within ~8 seconds with a notification.
-- Website reports are stored in **Firebase Realtime Database** when configured (top bar shows "Firebase"), otherwise in `.data/cases.json` (git-ignored, top bar shows "Local storage"). Sample cases are never written to the database.
+- Configure `SUPER_ADMIN_USERNAME`, `SUPER_ADMIN_PASSWORD` (at least 12 characters), and a unique random `ADMIN_SESSION_SECRET` before deploying. `SUPER_ADMIN_NAME` controls the name shown in the audit. The first Super Admin signs in at `/admin` using these credentials. Previous shared-account sessions expire at rollout.
+- In **Staff accounts**, the Super Admin appoints one active admin per sub-city. Sub-city admins manage staff accounts for their own sub-city. Give each account holder their generated temporary password so they can set their own password at first sign-in.
+- Reports with an unset or GPS-suggested sub-city stay with the Super Admin until confirmed. Sub-city admins can assign confirmed reports to their staff. Staff can start work and mark their assigned reports resolved. Admins can close resolved reports.
+- **Activity audit** shows actions within the signed-in account's report access. Existing history retains its original actor labels, and new staff changes show the account name and username.
+- Staff accounts use the configured Firebase database, or `.data/accounts.json` for local demos. Production needs persistent Firebase storage for staff accounts.
+- Shows reports confirmed on the website (reference `DEMO-AACMA-001`, `-002`, …). New website reports appear within ~8 seconds with a notification.
+- Website reports are stored in **Firebase Realtime Database** when configured, otherwise in `.data/cases.json` (git-ignored).
 
 ### Photos (Cloudinary)
 
@@ -71,7 +75,6 @@ When `CLOUDINARY_CLOUD_NAME` and `CLOUDINARY_UPLOAD_PRESET` are set (cloud `q1pf
 5. Restart `npm run dev`, then `npm run db:check` — it tests read/write and warns if the database is still publicly readable.
 
 The web config (`apiKey`, `appId`, …) is not needed: browsers never talk to the database directly.
-- The ↺ button in the dashboard top bar clears website reports and regenerates the sample data (for rehearsals).
 - Priority targets (4 h / 24 h / 48 h / 72 h) and severity criteria are **demonstration values**; AACMA defines the real ones.
 
 ## Demo rehearsal
@@ -93,7 +96,7 @@ The web config (`apiKey`, `appId`, …) is not needed: browsers never talk to th
 | `lib/ai/prompt.ts`, `lib/ai/vision.ts` | Prompts and JSON schemas |
 | `lib/rag/search.ts` | Hybrid embedding + BM25 retrieval |
 | `components/assistant/*` | Widget UI and conversation orchestration |
-| `lib/cases/*` | Case store, sample data, SLA rules, statistics |
+| `lib/cases/*` | Case store, SLA rules, statistics |
 | `app/admin/*`, `components/admin/*` | Operations dashboard |
 | `content/site.ts` | Agency facts used on the site (items marked CONFIRM) |
 | `app/globals.css` | Design tokens (plan §6) |

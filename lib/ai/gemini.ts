@@ -38,18 +38,19 @@ export const geminiConfig = {
 /** Errors worth retrying on another model: overloaded, rate-limited, or timed out. */
 class RetryableError extends AiError {}
 
-async function call<T>(path: string, body: unknown, timeoutMs: number, deadline?: AbortSignal): Promise<T> {
+async function call<T>(path: string, body: unknown, timeoutMs: number, signal?: AbortSignal): Promise<T> {
   if (!geminiConfig.apiKey) throw new AiError("GEMINI_API_KEY is not set", 503);
+  const timeout = AbortSignal.timeout(timeoutMs);
   let res: Response;
   try {
     res = await fetch(`${API}/${path}`, {
       method: "POST",
       headers: { "x-goog-api-key": geminiConfig.apiKey, "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(deadline ? [deadline] : [])]),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
   } catch (err) {
-    deadline?.throwIfAborted();
+    signal?.throwIfAborted();
     throw new RetryableError(`Gemini ${path} network/timeout: ${String(err).slice(0, 120)}`, 502);
   }
   if (!res.ok) {
@@ -110,6 +111,7 @@ export async function geminiJson<T>(opts: {
   messages: AiMessage[];
   schema: JsonSchema;
   signal?: AbortSignal;
+  retryAfterMs?: number;
 }): Promise<{ data: T; usage: { input?: number; output?: number }; model: string }> {
   const thinking = geminiConfig.thinkingBudget;
   const body = {
@@ -130,13 +132,14 @@ export async function geminiJson<T>(opts: {
   let model = models[0];
   let lastError: unknown;
   for (const [i, m] of models.entries()) {
+    opts.signal?.throwIfAborted();
     try {
-      opts.signal?.throwIfAborted();
-      const timeoutMs = i < models.length - 1 ? (opts.signal ? 15_000 : 25_000) : 45_000;
-      json = await call<GenerateResponse>(`models/${m}:generateContent`, body, timeoutMs, opts.signal);
+      const timeout = i < models.length - 1 ? opts.retryAfterMs ?? 25_000 : 45_000;
+      json = await call<GenerateResponse>(`models/${m}:generateContent`, body, timeout, opts.signal);
       model = m;
       break;
     } catch (err) {
+      opts.signal?.throwIfAborted();
       lastError = err;
       if (!(err instanceof RetryableError)) throw err;
       console.warn(JSON.stringify({ event: "gemini_fallback", from: m, status: err.status }));

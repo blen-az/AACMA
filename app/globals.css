@@ -11,6 +11,14 @@
   --color-surface: #1e293b; /* slate-800: cards */
   --color-line: #334155; /* slate-700: borders */
 
+  --color-admin-navy: #111e31;
+  --color-admin-canvas: #f5f7fa;
+  --color-admin-line: #dfe5ed;
+  --color-admin-ink: #142439;
+  --color-admin-secondary: #394b64;
+  --color-admin-muted: #546780;
+  --color-admin-accent: #19529a;
+
   --color-brand-blue: #1076bd; /* button fill, white text ≈4.8:1 */
   --color-brand-blue-hover: #0e5e9a;
   --color-brand-blue-text: #4fa3e0; /* accent text on navy ≈6.5:1 */

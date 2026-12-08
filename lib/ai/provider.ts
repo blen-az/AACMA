@@ -33,6 +33,7 @@ export function generateJson<T>(opts: {
   schema: JsonSchema;
   schemaName: string;
   signal?: AbortSignal;
+  retryAfterMs?: number;
 }) {
   return provider() === "openai" ? openaiJson<T>(opts) : geminiJson<T>(opts);
 }

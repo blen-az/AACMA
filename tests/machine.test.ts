@@ -103,6 +103,19 @@ describe("complaint flow (spec §7)", () => {
     expect(s.step).toBe("location_manual");
   });
 
+  it("ignores a GPS result after the citizen enters a typed location", () => {
+    const s = run([
+      { type: "start_complaint" },
+      { type: "photo_set", photo },
+      { type: "location_choice", choice: "here" },
+      { type: "field_set", field: "location_text", value: "Bole, near the park" },
+    ]);
+    expect(s.step).toBe("description");
+    expect(s.data.location).toEqual({ mode: "manual", text: "Bole, near the park" });
+    expect(reducer(s, { type: "gps_success", fix: { lat: 9, lng: 38.75, accuracy: 20 } })).toBe(s);
+    expect(reducer(s, { type: "gps_failed" })).toBe(s);
+  });
+
   it("uses GPS only after the citizen confirms it", () => {
     const fix = { lat: 9.0, lng: 38.75, accuracy: 20 };
     let s = run([

@@ -3,51 +3,56 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, ExternalLink, FolderKanban, LayoutDashboard, LogOut, Menu, RefreshCw, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, ChevronRight, ExternalLink, FolderKanban, History, LayoutDashboard, LogOut, Menu, MessageSquare, Users, X } from "lucide-react";
+import { ROLE_LABEL } from "@/lib/admin/roles";
 import { AdminDataProvider, useAdminData } from "./data";
 
 const NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/cases", label: "Cases", icon: FolderKanban },
-  { href: "/admin/escalations", label: "Escalations", icon: AlertTriangle },
+  { href: "/admin/cases", label: "Reports", icon: FolderKanban },
+  { href: "/admin/escalations", label: "Deadlines", icon: AlertTriangle },
+  { href: "/admin/activity", label: "Activity audit", icon: History },
+  { href: "/admin/messages", label: "Messages", icon: MessageSquare },
+  { href: "/admin/accounts", label: "Staff accounts", icon: Users },
 ];
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { stats } = useAdminData();
+  const { cases, user } = useAdminData();
+  const overdue = cases?.filter((c) => c.overdue).length ?? 0;
   return (
-    <nav className="flex h-full flex-col gap-1 p-4" aria-label="Admin">
-      <Link href="/admin" className="mb-6 flex items-center gap-3 px-2" onClick={onNavigate}>
-        <span className="grid size-10 place-items-center rounded-lg bg-white p-1">
+    <nav className="flex h-full flex-col gap-1 overflow-y-auto px-3 py-4" aria-label="Admin">
+      <Link href="/admin" className="mb-4 flex min-h-12 items-center gap-3 rounded-lg px-2 pr-9 lg:pr-2" onClick={onNavigate}>
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white p-1.5">
           {/* eslint-disable-next-line @next/next/no-img-element -- static SVG logo */}
           <img src="/brand/aacma-logo-tight.svg" alt="" className="size-full" />
         </span>
         <span>
-          <span className="block tracking-wide text-brand-blue-text">AACMA</span>
-          <span className="block text-xs text-slate-400">Operations dashboard</span>
+          <span className="block text-sm font-semibold tracking-wide text-white">AACMA</span>
+          <span className="block text-xs text-slate-300">Operations dashboard</span>
         </span>
       </Link>
-      {NAV.map(({ href, label, icon: Icon }) => {
-        const active = href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
+      {NAV.filter(({ href }) => href !== "/admin/accounts" || (user && user.role !== "staff")).map(({ href, label, icon: Icon }) => {
+        const active = href === "/admin" ? pathname === "/admin" : (pathname === href || pathname.startsWith(href + "/"));
         return (
           <Link
             key={href}
             href={href}
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${active ? "bg-brand-blue/15 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}
+            className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors ${active ? "bg-sky-400/15 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}
           >
-            <Icon className={`size-4 ${active ? "text-brand-blue-text" : ""}`} aria-hidden />
+            <Icon className={`size-4 ${active ? "text-sky-300" : "text-slate-400"}`} aria-hidden />
             {label}
-            {href === "/admin/escalations" && stats && stats.totals.overdue > 0 && (
-              <span className="ml-auto rounded-full bg-red-500/20 px-2 text-xs tabular-nums text-red-300">{stats.totals.overdue}</span>
+            {href === "/admin/escalations" && overdue > 0 && (
+              <span className="ml-auto rounded-full bg-red-400/15 px-2 text-xs tabular-nums text-red-200">{overdue}</span>
             )}
           </Link>
         );
       })}
-      <div className="mt-auto space-y-1 border-t border-line pt-4">
-        <Link href="/" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white">
+      <div className="mt-auto space-y-1 border-t border-white/10 pt-3">
+        <Link href="/" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-300 transition-colors hover:bg-white/10 hover:text-white">
           <ExternalLink className="size-4" aria-hidden /> Public website
         </Link>
         <button
@@ -57,7 +62,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             router.replace("/admin/login");
             router.refresh();
           }}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-400 transition-colors hover:text-white"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
         >
           <LogOut className="size-4" aria-hidden /> Sign out
         </button>
@@ -66,51 +71,44 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function TopBar({ onMenu }: { onMenu: () => void }) {
-  const { lastUpdated, refresh, error, stats, store } = useAdminData();
+function ReportLoadError() {
+  const { cases, error, refresh } = useAdminData();
+  if (!error) return null;
+
   return (
-    <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-deep/90 px-4 py-3 backdrop-blur sm:px-6">
-      <button type="button" className="rounded-md p-1.5 text-slate-300 lg:hidden" onClick={onMenu} aria-label="Open menu">
-        <Menu className="size-5" aria-hidden />
-      </button>
-      <div className="flex items-center gap-2 text-xs text-slate-400">
-        <span className="relative flex size-2">
-          {!error && <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />}
-          <span className={`relative inline-flex size-2 rounded-full ${error ? "bg-red-400" : "bg-emerald-400"}`} />
-        </span>
-        {error ? "Connection problem" : "Live"}
-        {lastUpdated && <span className="hidden sm:inline">· updated {lastUpdated.toLocaleTimeString("en-GB")}</span>}
-      </div>
-      {stats && (
-        <span className="hidden rounded-full border border-line px-2.5 py-0.5 text-[11px] text-slate-400 md:inline">
-          Includes {stats.totals.sample} fictional sample cases · {stats.totals.live} from the website
-        </span>
-      )}
-      {store && (
-        <span
-          className={`hidden rounded-full px-2.5 py-0.5 text-[11px] sm:inline ${store === "firebase" ? "bg-amber-500/15 text-amber-200" : "bg-white/5 text-slate-400"}`}
-          title={store === "firebase" ? "Website reports are stored in Firebase Realtime Database" : "Website reports are stored in .data/cases.json on this computer"}
-        >
-          {store === "firebase" ? "Firebase" : "Local storage"}
-        </span>
-      )}
-      <div className="ml-auto flex items-center gap-1">
-        <button type="button" onClick={() => void refresh()} className="rounded-md p-2 text-slate-400 transition-colors hover:text-white" aria-label="Refresh" title="Refresh">
-          <RefreshCw className="size-4" aria-hidden />
-        </button>
-        <button
-          type="button"
-          title="Reset demo data (clears website reports)"
-          aria-label="Reset demo data"
-          onClick={async () => {
-            if (!window.confirm("Clear all website reports and regenerate the sample data?")) return;
-            await fetch("/api/admin/cases", { method: "DELETE" });
-            await refresh();
-          }}
-          className="rounded-md p-2 text-slate-400 transition-colors hover:text-white"
-        >
-          <RotateCcw className="size-4" aria-hidden />
-        </button>
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+      <p>{cases ? "Reports could not be refreshed. Showing the last loaded results." : "Reports could not be loaded."}</p>
+      <button type="button" onClick={() => void refresh()} className="font-medium underline underline-offset-4">Try again</button>
+    </div>
+  );
+}
+
+function WorkspaceHeader({ open, onMenu }: { open: boolean; onMenu: () => void }) {
+  const pathname = usePathname();
+  const { user } = useAdminData();
+  const section = NAV.find(({ href }) => href !== "/admin" && (pathname === href || pathname.startsWith(href + "/")))?.label ?? "Overview";
+  return (
+    <div className="sticky top-0 z-30 border-b border-white/10 bg-admin-navy">
+      <div className="mx-auto flex min-h-16 max-w-[96rem] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-2 text-sm">
+          <button type="button" className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/20 text-white hover:bg-white/10 lg:hidden" onClick={onMenu} aria-label="Open navigation" aria-expanded={open}>
+            <Menu className="size-4" aria-hidden />
+          </button>
+          <span className="hidden text-slate-300 sm:inline">Operations</span>
+          <ChevronRight className="hidden size-3.5 text-slate-400 sm:block" aria-hidden />
+          <span className="truncate font-semibold text-white">{section}</span>
+        </div>
+        {user && (
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-sky-400/15 text-xs font-semibold text-sky-200">
+              {user.name.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join("")}
+            </span>
+            <div className="min-w-0 leading-tight">
+              <p className="max-w-36 truncate text-sm font-semibold text-white sm:max-w-56">{user.name}</p>
+              <p className="max-w-40 truncate text-xs text-slate-300 sm:max-w-56">{ROLE_LABEL[user.role]}{user.subcity && ` · ${user.subcity}`}</p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -120,15 +118,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <AdminDataProvider>
-      <div className="flex min-h-dvh bg-base">
-        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-line bg-deep lg:block">
+      <div className="flex min-h-dvh bg-admin-canvas text-admin-ink [color-scheme:light]">
+        <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 border-r border-white/10 bg-admin-navy lg:block">
           <Sidebar />
         </aside>
         {open && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} aria-hidden />
-            <aside className="absolute inset-y-0 left-0 w-72 animate-panel border-r border-line bg-deep">
-              <button type="button" className="absolute right-3 top-3 rounded-md p-1.5 text-slate-400" onClick={() => setOpen(false)} aria-label="Close menu">
+            <aside className="absolute inset-y-0 left-0 w-72 max-w-[calc(100%-2rem)] animate-panel bg-admin-navy shadow-xl">
+              <button type="button" className="absolute right-3 top-6 rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white" onClick={() => setOpen(false)} aria-label="Close menu">
                 <X className="size-5" aria-hidden />
               </button>
               <Sidebar onNavigate={() => setOpen(false)} />
@@ -136,8 +134,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <TopBar onMenu={() => setOpen(true)} />
-          <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">{children}</main>
+          <WorkspaceHeader open={open} onMenu={() => setOpen(true)} />
+          <main className="mx-auto max-w-[96rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 [&_h1]:font-semibold [&_h1]:tracking-tight lg:[&_h1]:text-[2rem] lg:[&_h1]:leading-tight">
+            <ReportLoadError />
+            {children}
+          </main>
         </div>
       </div>
     </AdminDataProvider>

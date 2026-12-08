@@ -66,7 +66,7 @@ export function hasKnowledge(): boolean {
   return index.chunks.length > 0;
 }
 
-export async function search(query: string, { semanticSearch = true } = {}): Promise<Chunk[]> {
+export async function search(query: string, { keywordOnly = false } = {}): Promise<Chunk[]> {
   const chunks = index.chunks;
   if (chunks.length === 0 || !query.trim()) return [];
   bm25 ??= new Bm25(chunks.map((c) => `${c.title} ${c.text}`));
@@ -80,7 +80,7 @@ export async function search(query: string, { semanticSearch = true } = {}): Pro
 
   let semantic: { i: number; score: number }[] = [];
   // Only use vectors made by the current embedding model; otherwise fall back to keywords.
-  if (semanticSearch && index.embeddingModel === embeddingModelId()) try {
+  if (!keywordOnly && index.embeddingModel === embeddingModelId()) try {
     const [q] = await embedTexts([query], "query");
     semantic = chunks
       .map((c, i) => ({ i, score: cosine(q, c.embedding) }))

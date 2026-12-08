@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -8,7 +9,6 @@ import {
   CheckCircle2,
   CircleHelp,
   ClipboardList,
-  Clock,
   GraduationCap,
   Home,
   Lock,
@@ -54,14 +54,31 @@ const AUDIENCES = [
 
 type Audience = (typeof AUDIENCES)[number]["key"];
 
-// Illustrative course titles (spec TR-03): conceptual until AACMA-approved material exists.
-const COURSES: { title: string; category: string; audience: Audience; lessons: number; minutes: number }[] = [
-  { title: "Separating household waste at source", category: "Waste segregation", audience: "residents", lessons: 6, minutes: 45 },
-  { title: "Recycling basics for families", category: "Waste segregation", audience: "residents", lessons: 5, minutes: 35 },
-  { title: "Organising a neighbourhood clean-up", category: "Community cleanliness", audience: "residents", lessons: 4, minutes: 30 },
-  { title: "House-to-house awareness facilitation", category: "Community cleanliness", audience: "staff", lessons: 8, minutes: 70 },
-  { title: "Field sanitation awareness essentials", category: "Field sanitation awareness", audience: "staff", lessons: 7, minutes: 60 },
-  { title: "Clean school, green school", category: "School participation", audience: "students", lessons: 5, minutes: 40 },
+const COURSES: { title: string; description: string; audience: Audience; thumbnail: string }[] = [
+  {
+    title: "Community Participation",
+    description: "Work with neighbours to plan clean-ups and keep shared spaces clean.",
+    audience: "residents",
+    thumbnail: "/training/community-participation.jpg",
+  },
+  {
+    title: "Source Separation",
+    description: "Sort food scraps, recyclables and other waste where it is generated.",
+    audience: "residents",
+    thumbnail: "/training/source-separation.jpg",
+  },
+  {
+    title: "Safe Waste Handling",
+    description: "Handle, store and move waste safely during routine collection.",
+    audience: "staff",
+    thumbnail: "/training/safe-waste-handling.jpg",
+  },
+  {
+    title: "Composting Fundamentals",
+    description: "Turn food scraps and dry leaves into compost for gardens.",
+    audience: "residents",
+    thumbnail: "/training/composting-fundamentals.jpg",
+  },
 ];
 
 const FEATURES = [
@@ -120,7 +137,7 @@ export default function TrainingPage() {
               </div>
               <div className="mt-4">
                 <p className="text-xs text-brand-green-text">Waste segregation · Lesson 2 of 6</p>
-                <p className="mt-1 text-white">Separating household waste at source</p>
+                <p className="mt-1 text-white">Source Separation</p>
                 <div className="mt-3 h-2 rounded-full bg-base" aria-hidden>
                   <div className="h-2 w-1/3 rounded-full bg-gradient-to-r from-brand-green to-brand-green-text" />
                 </div>
@@ -166,39 +183,27 @@ export default function TrainingPage() {
         {/* Course catalogue — cards are previews and deliberately not links (TR-03, §8) */}
         <section className="py-20" aria-labelledby="courses">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end" data-reveal>
-              <div>
-                <h2 id="courses" className="text-3xl text-brand-green-text">Course Catalogue</h2>
-                <p className="mt-3 max-w-xl text-slate-400">A first look at the planned courses. Titles are illustrative until the course material is approved.</p>
-              </div>
-              <ul className="flex flex-wrap gap-2 text-xs" aria-label="Course categories">
-                {["Waste segregation", "Community cleanliness", "Field sanitation awareness", "School participation"].map((c) => (
-                  <li key={c} className="rounded-full border border-line px-3 py-1.5 text-slate-300">{c}</li>
-                ))}
-              </ul>
+            <div data-reveal>
+              <h2 id="courses" className="text-3xl text-brand-green-text">Course Catalogue</h2>
+              <p className="mt-3 max-w-xl text-slate-400">Preview the courses planned for the Virtual Training Centre.</p>
             </div>
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-10 grid gap-6 sm:grid-cols-2">
               {COURSES.map((c, i) => {
                 const a = audienceOf(c.audience);
                 return (
-                  <article key={c.title} data-reveal style={{ "--reveal-delay": `${(i % 3) * 60}ms` } as React.CSSProperties} className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
-                    <div className={`h-1.5 ${a.band}`} />
+                  <article key={c.title} data-reveal style={{ "--reveal-delay": `${(i % 2) * 60}ms` } as React.CSSProperties} className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
+                    <Image
+                      src={c.thumbnail}
+                      alt=""
+                      width={1672}
+                      height={941}
+                      sizes="(min-width: 1280px) 596px, (min-width: 640px) 50vw, 100vw"
+                      className="h-auto w-full"
+                    />
                     <div className="flex flex-1 flex-col p-6">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-brand-green-text">{c.category}</span>
-                        <span className="rounded-full bg-white/5 px-2 py-0.5 text-slate-300">{a.label}</span>
-                      </div>
+                      <span className="w-fit rounded-full bg-white/5 px-2 py-0.5 text-xs text-slate-300">{a.label}</span>
                       <h3 className="mt-3 text-lg text-white">{c.title}</h3>
-                      <div className="mt-3 flex items-center gap-4 text-xs text-slate-400">
-                        <span className="inline-flex items-center gap-1"><BookOpenText className="size-3.5" aria-hidden /> {c.lessons} lessons</span>
-                        <span className="inline-flex items-center gap-1"><Clock className="size-3.5" aria-hidden /> ~{c.minutes} min</span>
-                      </div>
-                      <div className="mt-5 flex items-center gap-3 text-slate-500" aria-label="Planned formats: video, reading, questions, certificate">
-                        <PlayCircle className="size-4" aria-hidden />
-                        <BookOpenText className="size-4" aria-hidden />
-                        <CircleHelp className="size-4" aria-hidden />
-                        <Award className="size-4" aria-hidden />
-                      </div>
+                      <p className="mt-2 text-sm text-slate-400">{c.description}</p>
                       <div className="mt-auto pt-6">
                         <span className="inline-flex w-full cursor-default items-center justify-center rounded-lg border border-dashed border-line py-2.5 text-sm text-slate-400" aria-disabled="true">
                           Coming soon

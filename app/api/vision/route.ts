@@ -23,7 +23,6 @@ type Body = {
 
 export async function POST(request: Request) {
   const started = Date.now();
-  const deadline = AbortSignal.timeout(50_000);
   if (!aiConfigured()) return Response.json({ error: "ai_unavailable" }, { status: 503 });
   const limit = checkLimit(clientIp(request));
   if (limit) return Response.json({ error: "rate_limited", scope: limit }, { status: 429 });
@@ -43,16 +42,18 @@ export async function POST(request: Request) {
   const lang = b.lang === "am" ? "am" : "en";
   const clip = (s: unknown, n: number) => (typeof s === "string" ? s.slice(0, n) : "");
 
+  const identifyDeadline = b.mode === "identify" ? AbortSignal.timeout(50_000) : undefined;
   try {
-    if (b.mode === "identify") {
+    if (identifyDeadline) {
       const question = clip(b.question, 500);
-      const excerpts = await search(`waste sorting separation recycling ${question}`, { semanticSearch: false });
+      const excerpts = await search(`waste sorting separation recycling ${question}`, { keywordOnly: true });
       const { data, usage } = await generateJson<IdentifyResult>({
         instructions: identifyInstructions(lang, excerpts),
         messages: [{ role: "user", content: question || "What kind of waste is this and how should I separate it?", images: [image] }],
         schema: IDENTIFY_SCHEMA,
         schemaName: "waste_identification",
-        signal: AbortSignal.any([deadline, request.signal]),
+        signal: AbortSignal.any([request.signal, identifyDeadline]),
+        retryAfterMs: 15_000,
       });
       const sources = (data.used_sources ?? [])
         .map((id) => excerpts[Number(String(id).replace(/\D/g, "")) - 1])
@@ -66,9 +67,9 @@ export async function POST(request: Request) {
     console.log(JSON.stringify({ event: "vision", mode: "assess", provider: provider(), severity: data.severity, ms: Date.now() - started }));
     return Response.json(data);
   } catch (err) {
-    if (b.mode === "identify" && (deadline.aborted || (err instanceof Error && err.name === "TimeoutError"))) {
-      console.warn(JSON.stringify({ event: "vision_timeout", provider: provider(), ms: Date.now() - started }));
-      return Response.json({ error: "ai_timeout" }, { status: 504 });
+    if (identifyDeadline && (identifyDeadline.aborted || (err instanceof Error && err.name === "TimeoutError"))) {
+      console.warn(JSON.stringify({ event: "vision_timeout", mode: "identify", ms: Date.now() - started }));
+      return Response.json({ error: "photo_timeout" }, { status: 504 });
     }
     const status = err instanceof AiError ? err.status : 500;
     console.error(JSON.stringify({ event: "vision_error", status, message: String(err).slice(0, 300) }));
