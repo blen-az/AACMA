@@ -38,7 +38,7 @@ export const geminiConfig = {
 /** Errors worth retrying on another model: overloaded, rate-limited, or timed out. */
 class RetryableError extends AiError {}
 
-async function call<T>(path: string, body: unknown, timeoutMs: number): Promise<T> {
+async function call<T>(path: string, body: unknown, timeoutMs: number, deadline?: AbortSignal): Promise<T> {
   if (!geminiConfig.apiKey) throw new AiError("GEMINI_API_KEY is not set", 503);
   let res: Response;
   try {
@@ -46,15 +46,18 @@ async function call<T>(path: string, body: unknown, timeoutMs: number): Promise<
       method: "POST",
       headers: { "x-goog-api-key": geminiConfig.apiKey, "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(deadline ? [deadline] : [])]),
     });
   } catch (err) {
+    deadline?.throwIfAborted();
     throw new RetryableError(`Gemini ${path} network/timeout: ${String(err).slice(0, 120)}`, 502);
   }
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     const message = `Gemini ${path.split(":")[1] ?? path} ${res.status}: ${detail.slice(0, 300)}`;
-    if (res.status === 429 || res.status >= 500) throw new RetryableError(message, res.status === 429 ? 429 : 502);
+    if (res.status === 429 || res.status >= 500 || (res.status === 404 && path.endsWith(":generateContent"))) {
+      throw new RetryableError(message, res.status === 429 ? 429 : 502);
+    }
     throw new AiError(message, 502);
   }
   return res.json() as Promise<T>;
@@ -106,6 +109,7 @@ export async function geminiJson<T>(opts: {
   instructions: string;
   messages: AiMessage[];
   schema: JsonSchema;
+  signal?: AbortSignal;
 }): Promise<{ data: T; usage: { input?: number; output?: number }; model: string }> {
   const thinking = geminiConfig.thinkingBudget;
   const body = {
@@ -127,7 +131,9 @@ export async function geminiJson<T>(opts: {
   let lastError: unknown;
   for (const [i, m] of models.entries()) {
     try {
-      json = await call<GenerateResponse>(`models/${m}:generateContent`, body, i < models.length - 1 ? 25_000 : 45_000);
+      opts.signal?.throwIfAborted();
+      const timeoutMs = i < models.length - 1 ? (opts.signal ? 15_000 : 25_000) : 45_000;
+      json = await call<GenerateResponse>(`models/${m}:generateContent`, body, timeoutMs, opts.signal);
       model = m;
       break;
     } catch (err) {

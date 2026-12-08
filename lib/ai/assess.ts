@@ -8,6 +8,7 @@ export async function runAssessment(opts: {
   description: string;
   location: string;
   lang: "en" | "am";
+  signal?: AbortSignal;
 }): Promise<AssessResult> {
   const { data } = await generateJson<AssessResult>({
     instructions: assessInstructions(opts.lang),
@@ -20,6 +21,7 @@ export async function runAssessment(opts: {
     ],
     schema: ASSESS_SCHEMA,
     schemaName: "severity_assessment",
+    signal: opts.signal ?? AbortSignal.timeout(50_000),
   });
   return data;
 }
