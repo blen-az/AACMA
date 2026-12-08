@@ -112,6 +112,7 @@ export async function geminiJson<T>(opts: {
   schema: JsonSchema;
   signal?: AbortSignal;
   retryAfterMs?: number;
+  preferredGeminiModel?: string;
 }): Promise<{ data: T; usage: { input?: number; output?: number }; model: string }> {
   const thinking = geminiConfig.thinkingBudget;
   const body = {
@@ -127,7 +128,12 @@ export async function geminiJson<T>(opts: {
   };
 
   // Free-tier models are sometimes overloaded: fall through to the next model quickly.
-  const models = [geminiConfig.model, ...geminiConfig.fallbackModels.filter((m) => m !== geminiConfig.model)];
+  const configuredModels = [geminiConfig.model, ...geminiConfig.fallbackModels];
+  const preferred = opts.preferredGeminiModel;
+  // Reorder only models the deployment already allows.
+  const models = [...new Set(preferred && configuredModels.includes(preferred)
+    ? [preferred, ...configuredModels]
+    : configuredModels)];
   let json: GenerateResponse | null = null;
   let model = models[0];
   let lastError: unknown;

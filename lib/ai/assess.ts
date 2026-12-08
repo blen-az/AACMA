@@ -21,6 +21,7 @@ export async function runAssessment(opts: {
     ],
     schema: ASSESS_SCHEMA,
     schemaName: "severity_assessment",
+    preferredGeminiModel: "gemini-flash-lite-latest",
     retryAfterMs: 15_000,
     signal: opts.signal ?? AbortSignal.timeout(50_000),
   });
